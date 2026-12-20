@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Расчёт скорости инфузии для капельной системы</title>
+ 
+ 
+  <!-- Иконка для вкладки браузера -->
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Cpath d='M256 96c0 0-128 148-128 232a128 128 0 0 0 256 0c0-84-128-232-128-232z' fill='%2338bdf8'/%3E%3C/svg%3E">
+
+
+
+
+  <!-- Скрипт генерации манифеста и PNG-иконки для Android -->
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const svgCode = `<svg xmlns="http://w3.org" viewBox="0 0 512 512" width="512" height="512">
+        <rect width="512" height="512" fill="#0f172a"/>
+        <path d="M256 96c0 0-128 148-128 232a128 128 0 0 0 256 0c0-84-128-232-128-232z" fill="#38bdf8"/>
+      </svg>`;
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pngUrl = canvas.toDataURL('image/png');
+
+        const manifest = {
+          name: "Расчёт скорости инфузии",
+          short_name: "Инфузия",
+          start_url: window.location.href,
+          display: "standalone",
+          background_color: "#0f172a",
+          theme_color: "#0f172a",
+          icons: [{
+            src: pngUrl,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable"
+          }]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgCode);
+    });
+  </script>
+ 
+ 
+ 
+ 
+ 
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      text-align: center;
+      color: #e2e8f0;
+      margin: 0 0 28px 0;
+      max-width: 320px;
+      line-height: 1.35;
+    }
+    .result-box {
+      text-align: center;
+      margin-bottom: 32px;
+      min-height: 95px;
+    }
+    .bpm-value {
+      font-size: 4rem;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #38bdf8;
+    }
+    .bpm-value.done {
+      color: #4ade80;
+    }
+    .bpm-label {
+      font-size: 0.95rem;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+    #tap-btn {
+      width: 250px;
+      height: 250px;
+      border-radius: 50%;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 1.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.4);
+      transition: transform 0.06s ease, background 0.15s ease;
+      touch-action: manipulation;
+    }
+    #tap-btn:active:not(:disabled) {
+      transform: scale(0.94);
+      background: #1d4ed8;
+    }
+    #tap-btn:disabled {
+      background: #16a34a;
+      box-shadow: 0 12px 32px rgba(22, 163, 74, 0.35);
+      cursor: default;
+    }
+    #reset-btn {
+      margin-top: 36px;
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #reset-btn:active {
+      background: #334155;
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Расчёт скорости инфузии для капельной системы</h1>
+
+  <div class="result-box">
+    <div class="bpm-value" id="bpm">0 / 5</div>
+    <div class="bpm-label" id="status">капель</div>
+  </div>
+
+  <button id="tap-btn">КАПЛЯ</button>
+  <button id="reset-btn" title="Сбросить">↻</button>
+
+  <script>
+    const TARGET_TAPS = 5;
+    let tapTimes = [];
+    let isFinished = false;
+
+    const tapBtn = document.getElementById('tap-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const bpmEl = document.getElementById('bpm');
+    const statusEl = document.getElementById('status');
+
+    function reset() {
+      tapTimes = [];
+      isFinished = false;
+      tapBtn.disabled = false;
+      tapBtn.textContent = 'КАПЛЯ';
+      bpmEl.classList.remove('done');
+      bpmEl.textContent = `0 / ${TARGET_TAPS}`;
+      statusEl.textContent = 'капель';
+    }
+
+    tapBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (isFinished) return;
+
+      const now = performance.now();
+      tapTimes.push(now);
+
+      if (navigator.vibrate) {
+        navigator.vibrate(20);
+      }
+
+      const count = tapTimes.length;
+
+      if (count < TARGET_TAPS) {
+        bpmEl.textContent = `${count} / ${TARGET_TAPS}`;
+      } else {
+        isFinished = true;
+        tapBtn.disabled = true;
+        tapBtn.textContent = 'ГОТОВО';
+
+        const totalDurationMs = tapTimes[TARGET_TAPS - 1] - tapTimes[0];
+        const avgIntervalMs = totalDurationMs / (TARGET_TAPS - 1);
+        const dropsPerMinute = Math.round(60000 / avgIntervalMs);
+
+        bpmEl.classList.add('done');
+        bpmEl.textContent = `${dropsPerMinute}`;
+        statusEl.textContent = `кап/мин`;
+      }
+    });
+	
+	resetBtn.addEventListener('click', reset);
+  </script>
+</body>
+</html>
